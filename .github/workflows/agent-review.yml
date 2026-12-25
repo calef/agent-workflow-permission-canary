@@ -1,0 +1,22 @@
+name: agent review
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
+  pull_request_review:
+    types: [submitted, edited, dismissed]
+permissions:
+  pull-requests: read
+jobs:
+  review:
+    name: agent review
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          N: ${{ github.event.pull_request.number }}
+        run: |
+          head=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$N" --jq .head.sha)
+          got=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$N/reviews" --jq '.[] | select(.user.login == "nifeos-reviewer[bot]" and .user.type == "Bot") | "\(.state) \(.commit_id)"' | tail -n 1)
+          echo "head $head, newest review by the reviewer App: ${got:-none}"
+          [ "$got" = "APPROVED $head" ]
